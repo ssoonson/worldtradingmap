@@ -1,0 +1,1149 @@
+<title>우리 반 무역 지도</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link id="app-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style id="app-style">
+/* Layout: big world map on the left, a tabbed research panel on the right (stacks below on narrow screens). */
+:root {
+  --bg: #F1F5F4; --surface: #FFFFFF; --surface-2: #F6F9F8; --ink: #1B2A31; --muted: #5A6A72; --line: #D3DDDE;
+  --ocean: #D7E9EF; --land: #ECE4D3; --land-edge: #FAFBF9; --land-hi: #E0CFA6; --conn: #BFE3E6;
+  --accent: #0A7183; --accent-ink: #FFFFFF; --export: #E2560B; --import: #6B3FC4; --link: #41545F;
+  --halo: #F4F9FB; --danger: #C92A2A; --ok: #2B8A3E;
+  --font-display: "Jua", "Noto Sans KR", system-ui, sans-serif;
+  --font-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0D1316; --surface: #151E23; --surface-2: #1A252B; --ink: #E5EDEF; --muted: #98A9B0; --line: #2A3840;
+  --ocean: #12232B; --land: #2A3439; --land-edge: #12232B; --land-hi: #4A4A3A; --conn: #1D4E57;
+  --accent: #3EC5D8; --accent-ink: #062027; --export: #FF8A47; --import: #B399FF; --link: #A7BAC5;
+  --halo: #12232B; --danger: #FF8787; --ok: #69DB7C; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0D1316; --surface: #151E23; --surface-2: #1A252B; --ink: #E5EDEF; --muted: #98A9B0; --line: #2A3840;
+  --ocean: #12232B; --land: #2A3439; --land-edge: #12232B; --land-hi: #4A4A3A; --conn: #1D4E57;
+  --accent: #3EC5D8; --accent-ink: #062027; --export: #FF8A47; --import: #B399FF; --link: #A7BAC5;
+  --halo: #12232B; --danger: #FF8787; --ok: #69DB7C; color-scheme: dark }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+.app { max-width: 1440px; margin: 0 auto; padding-block: 18px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; }
+.brand h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(26px, 4vw, 36px); line-height: 1.1; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.brand p { margin: 4px 0 0; color: var(--muted); }
+.status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; background: var(--surface); border: 1px solid var(--line); }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.chip.student .dot { background: var(--export); }
+.stats { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px dashed var(--accent); font-size: 14px; }
+.banner.warn { border-color: var(--export); }
+.banner .grow { flex: 1 1 240px; min-width: 0; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 16px; align-items: start; }
+@media (max-width: 980px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+.mapwrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.map-frame { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: var(--ocean); }
+#map { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 497; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+#map.dragging { cursor: grabbing; }
+.ocean { fill: var(--ocean); }
+.equator { stroke: var(--link); stroke-opacity: .28; stroke-dasharray: 4 5; fill: none; vector-effect: non-scaling-stroke; }
+.eq-label { fill: var(--muted); font-family: var(--font-body); }
+.land { fill: var(--land); stroke: var(--land-edge); stroke-width: .7; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .2s; }
+.land:hover { fill: var(--land-hi); }
+.land.inv { fill: var(--land-hi); }
+.land.conn { fill: var(--conn); }
+.land.sel { fill: var(--accent); }
+.land.slot { fill: var(--conn); stroke: var(--accent); stroke-width: 2; }
+.land.dimmed { opacity: .55; }
+.lk { fill: none; stroke-linecap: round; pointer-events: none; }
+.lk.base { stroke: var(--link); stroke-opacity: .72; }
+.lk.out { stroke: var(--export); }
+.lk.in { stroke: var(--import); }
+.lk.dim { stroke: var(--link); stroke-opacity: .12; }
+.ah.base { fill: var(--link); fill-opacity: .8; }
+.ah.out { fill: var(--export); }
+.ah.in { fill: var(--import); }
+.ah.dim { fill: var(--link); fill-opacity: .14; }
+.hit { fill: none; stroke: transparent; cursor: pointer; pointer-events: stroke; }
+.node { fill: var(--surface); stroke: var(--link); }
+.node.sel { fill: var(--accent); stroke: var(--surface); }
+.node.conn { stroke: var(--accent); }
+.dotc { fill: var(--land-hi); stroke: var(--link); cursor: pointer; }
+.dotc.sel { fill: var(--accent); }
+.dotc.conn { fill: var(--conn); stroke: var(--accent); }
+.lbl { fill: var(--ink); stroke: var(--halo); paint-order: stroke; stroke-linejoin: round; font-family: var(--font-body); font-weight: 500; pointer-events: none; }
+.lbl.big { font-family: var(--font-display); font-weight: 400; }
+.pill { font-family: var(--font-body); font-weight: 700; paint-order: stroke; stroke: var(--halo); stroke-linejoin: round; pointer-events: none; }
+.pill.out { fill: var(--export); }
+.pill.in { fill: var(--import); }
+
+.map-tools { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.map-tools button { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 18px; line-height: 1; display: grid; place-items: center; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.map-tools button.txt { font-size: 12px; font-weight: 700; }
+.map-empty { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100% - 32px)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.12); }
+.map-empty strong { font-family: var(--font-display); font-weight: 400; font-size: 20px; display: block; }
+.map-empty p { margin: 6px 0 12px; color: var(--muted); font-size: 14px; }
+.map-empty .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+@media (max-width: 560px) { .map-empty { position: static; transform: none; width: auto; margin: 8px; box-shadow: none; } }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend svg { width: 30px; height: 10px; overflow: visible; }
+.legend .tip { margin-left: auto; }
+@media (max-width: 700px) { .legend .tip { margin-left: 0; } }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; display: flex; flex-direction: column; }
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-bottom: 1px solid var(--line); }
+.tabs button { border: 0; background: none; padding: 12px 4px 10px; font-family: var(--font-display); font-size: 17px; color: var(--muted); border-bottom: 3px solid transparent; position: relative; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs .badge { position: absolute; top: 6px; right: 8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--export); color: #fff; font-family: var(--font-body); font-size: 11px; font-weight: 700; line-height: 18px; }
+.pane { padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+.btn { border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 8px 14px; font-weight: 500; font-size: 14px; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.btn.big { padding: 12px 16px; font-size: 16px; width: 100%; }
+.btn.danger { color: var(--danger); }
+.btn.danger.armed { background: var(--danger); color: #fff; border-color: var(--danger); }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+label { font-size: 13px; font-weight: 700; color: var(--muted); display: block; margin-bottom: 4px; }
+input[type="text"], input[type="password"], input:not([type]), textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: var(--surface-2); font-size: 15px; }
+input:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+textarea { resize: vertical; }
+.hint { margin: 0; color: var(--muted); font-size: 13px; }
+
+.combo { position: relative; }
+.opts { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.14); max-height: 280px; overflow-y: auto; }
+.opts li { padding: 8px 10px; border-radius: 7px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+.opts li small { color: var(--muted); font-size: 12px; }
+.opts li[aria-selected="true"], .opts li:hover { background: var(--conn); }
+
+.pair { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 8px; align-items: end; }
+.slot.active input { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.swap { width: 40px; height: 42px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); font-size: 18px; }
+fieldset.dir { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+fieldset.dir legend { padding: 0 6px; font-family: var(--font-display); font-size: 17px; display: flex; align-items: center; gap: 6px; }
+fieldset.dir.ab { border-left: 4px solid var(--export); }
+fieldset.dir.ba { border-left: 4px solid var(--import); }
+fieldset.dir.ab legend { color: var(--export); }
+fieldset.dir.ba legend { color: var(--import); }
+.row2 { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
+.formmsg { margin: 0; color: var(--danger); font-weight: 500; font-size: 14px; min-height: 0; }
+.formmsg:empty { display: none; }
+
+.ctitle { font-family: var(--font-display); font-size: 28px; line-height: 1.15; margin: 0; }
+.csub { color: var(--muted); font-size: 14px; margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sect h3 { margin: 0 0 8px; font-family: var(--font-display); font-weight: 400; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.sect h3 .sw { width: 22px; height: 4px; border-radius: 2px; }
+.sect.out h3 { color: var(--export); } .sect.out .sw { background: var(--export); }
+.sect.in h3 { color: var(--import); } .sect.in .sw { background: var(--import); }
+.partner { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: var(--surface-2); }
+.sect.out .partner { border-left: 4px solid var(--export); }
+.sect.in .partner { border-left: 4px solid var(--import); }
+.partner .who { font-weight: 700; font-size: 15px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.item { padding: 2px 10px; border-radius: 999px; font-size: 14px; font-weight: 500; background: var(--surface); border: 1px solid var(--line); }
+.sect.out .item { border-color: color-mix(in srgb, var(--export) 45%, var(--line)); }
+.sect.in .item { border-color: color-mix(in srgb, var(--import) 45%, var(--line)); }
+.meta { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
+.meta .note { color: var(--ink); }
+.tag { display: inline-block; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 700; vertical-align: 1px; margin-left: 4px; }
+.tag.mine { background: color-mix(in srgb, var(--export) 18%, transparent); color: var(--export); }
+.tag.demo { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.empty { color: var(--muted); font-size: 14px; margin: 0; }
+.popular { display: flex; flex-wrap: wrap; gap: 6px; }
+.popular button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 999px; padding: 5px 12px; font-size: 14px; }
+.popular button small { color: var(--muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
+
+.list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.list li { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 10px; align-items: start; }
+.list .route { font-weight: 700; }
+.list .route .arr { color: var(--export); margin: 0 4px; }
+.list .acts { grid-row: span 3; display: flex; flex-direction: column; gap: 6px; }
+
+.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; min-height: 84px; }
+.preview { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
+
+.foot { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 13px; }
+.tlogin { width: min(320px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.tlogin .row { flex-wrap: nowrap; }
+.tag.self { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.foot .linkbtn { color: var(--muted); font-weight: 500; }
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 12px; font-weight: 500; font-size: 14px; max-width: calc(100% - 32px); box-shadow: 0 6px 20px rgba(0,0,0,.2); z-index: 50; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<template id="app-markup">
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <h1>우리 반 무역 지도</h1>
+      <p>나라와 나라가 어떤 물건을 사고파는지 조사해서 지도 위에 이어 보세요.</p>
+    </div>
+    <div class="status">
+      <span id="modeChip" class="chip"><span class="dot"></span><span id="modeText">불러오는 중</span></span>
+      <span id="stats" class="stats"></span>
+    </div>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+  <main class="layout">
+    <section class="mapwrap" aria-label="세계 지도">
+      <div class="map-frame">
+        <svg id="map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 497" role="img" aria-label="나라 사이 무역을 화살표로 나타낸 세계 지도">
+          <defs><clipPath id="mapclip"><rect id="cliprect" x="0" y="0" width="1000" height="497"></rect></clipPath></defs>
+          <rect class="ocean" id="oceanrect" x="-2000" y="-2000" width="5000" height="5000"></rect>
+          <path class="equator" id="equator"></path>
+          <g id="lands"></g>
+          <g id="over" clip-path="url(#mapclip)"></g>
+        </svg>
+        <div class="map-tools">
+          <button type="button" id="zoomIn" aria-label="크게 보기">+</button>
+          <button type="button" id="zoomOut" aria-label="작게 보기">−</button>
+          <button type="button" id="zoomReset" class="txt" aria-label="전체 지도 보기">전체</button>
+        </div>
+        <div class="map-empty" id="mapEmpty" hidden>
+          <strong>아직 그려진 선이 없어요</strong>
+          <p>조사한 내용을 <b>기록하기</b>에 적으면 나라 사이에 화살표가 생겨요.</p>
+          <div class="btns">
+            <button type="button" class="btn primary" id="emptyForm">첫 기록 하기</button>
+            <button type="button" class="btn" id="emptyDemo">예시로 미리 보기</button>
+          </div>
+        </div>
+      </div>
+      <div class="legend">
+        <span><svg viewBox="0 0 30 10" aria-hidden="true"><line x1="1" y1="5" x2="22" y2="5" stroke="var(--export)" stroke-width="3" stroke-linecap="round"></line><path d="M21 0 L29 5 L21 10 Z" fill="var(--export)"></path></svg>고른 나라가 수출</span>
+        <span><svg viewBox="0 0 30 10" aria-hidden="true"><line x1="1" y1="5" x2="22" y2="5" stroke="var(--import)" stroke-width="3" stroke-linecap="round"></line><path d="M21 0 L29 5 L21 10 Z" fill="var(--import)"></path></svg>고른 나라가 수입</span>
+        <span id="legendMine"><svg viewBox="0 0 30 10" aria-hidden="true"><line x1="1" y1="5" x2="22" y2="5" stroke="var(--link)" stroke-width="2.4" stroke-dasharray="4 3"></line><path d="M21 0 L29 5 L21 10 Z" fill="var(--link)"></path></svg>내 기록(아직 안 보냄)</span>
+        <span class="tip">나라를 누르면 연결된 나라가 보여요 · 두 손가락이나 휠로 확대</span>
+      </div>
+    </section>
+    <aside class="panel">
+      <nav class="tabs" role="tablist" aria-label="메뉴">
+        <button type="button" role="tab" id="tabbtn-explore" data-tab="explore" aria-controls="pane-explore">살펴보기</button>
+        <button type="button" role="tab" id="tabbtn-form" data-tab="form" aria-controls="pane-form">기록하기</button>
+        <button type="button" role="tab" id="tabbtn-list" data-tab="list" aria-controls="pane-list">목록</button>
+        <button type="button" role="tab" id="tabbtn-share" data-tab="share" aria-controls="pane-share"><span id="shareTabLabel">보내기</span></button>
+      </nav>
+
+      <div class="pane" id="pane-explore" role="tabpanel" aria-labelledby="tabbtn-explore">
+        <div class="combo">
+          <label for="exploreSearch">나라 찾기</label>
+          <input id="exploreSearch" type="text" autocomplete="off" placeholder="나라 이름을 적어 보세요 (예: 베트남)" role="combobox" aria-expanded="false" aria-autocomplete="list">
+          <ul class="opts" role="listbox" hidden></ul>
+        </div>
+        <div id="exploreBody" class="pane" style="padding:0"></div>
+      </div>
+
+      <div class="pane" id="pane-form" role="tabpanel" aria-labelledby="tabbtn-form" hidden>
+        <form id="tradeForm" novalidate class="pane" style="padding:0">
+          <p class="hint">두 나라를 고르고, 서로 무엇을 수출하는지 적어요. 지도에서 나라를 눌러도 골라져요.</p>
+          <div class="pair">
+            <div class="slot" data-slot="a">
+              <div class="combo">
+                <label for="fa">나라 A</label>
+                <input id="fa" type="text" autocomplete="off" placeholder="예: 대한민국" role="combobox" aria-expanded="false" aria-autocomplete="list">
+                <ul class="opts" role="listbox" hidden></ul>
+              </div>
+            </div>
+            <button type="button" class="swap" id="swap" aria-label="나라 A와 나라 B 바꾸기">⇄</button>
+            <div class="slot" data-slot="b">
+              <div class="combo">
+                <label for="fb">나라 B</label>
+                <input id="fb" type="text" autocomplete="off" placeholder="예: 베트남" role="combobox" aria-expanded="false" aria-autocomplete="list">
+                <ul class="opts" role="listbox" hidden></ul>
+              </div>
+            </div>
+          </div>
+          <fieldset class="dir ab">
+            <legend id="lgAB">A → B 수출</legend>
+            <div><label for="itemsAB">어떤 물건을 팔아요?</label><input id="itemsAB" type="text" autocomplete="off" placeholder="예: 반도체, 자동차 (쉼표로 나눠요)"></div>
+            <div><label for="amtAB">금액 (몰라도 괜찮아요)</label><input id="amtAB" type="text" autocomplete="off" placeholder="예: 약 600억 달러"></div>
+          </fieldset>
+          <fieldset class="dir ba">
+            <legend id="lgBA">B → A 수출</legend>
+            <div><label for="itemsBA">어떤 물건을 팔아요?</label><input id="itemsBA" type="text" autocomplete="off" placeholder="예: 휴대폰 부품, 옷"></div>
+            <div><label for="amtBA">금액 (몰라도 괜찮아요)</label><input id="amtBA" type="text" autocomplete="off" placeholder="예: 약 250억 달러"></div>
+          </fieldset>
+          <div class="row2">
+            <div><label for="yr">연도</label><input id="yr" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 2025"></div>
+            <div><label for="by">조사한 사람</label><input id="by" type="text" autocomplete="off" placeholder="이름 또는 모둠"></div>
+          </div>
+          <div><label for="note">메모</label><textarea id="note" rows="2" placeholder="새로 알게 된 점이나 자료를 찾은 곳을 적어 보세요"></textarea></div>
+          <p id="formMsg" class="formmsg" role="alert"></p>
+          <button type="submit" class="btn primary big" id="submitBtn">지도에 그리기</button>
+          <p class="hint" id="saveHint"></p>
+        </form>
+      </div>
+
+      <div class="pane" id="pane-list" role="tabpanel" aria-labelledby="tabbtn-list" hidden>
+        <div><label for="listFilter">나라로 찾기</label><input id="listFilter" type="text" autocomplete="off" placeholder="예: 중국"></div>
+        <div id="listBody"></div>
+      </div>
+
+      <div class="pane" id="pane-share" role="tabpanel" aria-labelledby="tabbtn-share" hidden>
+        <div id="shareStudent" class="pane" style="padding:0">
+          <h3 class="ctitle" style="font-size:22px">선생님께 보내기</h3>
+          <ol class="steps">
+            <li><b>기록하기</b>에서 조사한 내용을 지도에 그려요.</li>
+            <li>아래 <b>코드 복사</b>를 눌러요.</li>
+            <li>선생님이 알려 준 곳(학급 게시판, 메신저 등)에 붙여 넣어 보내요.</li>
+          </ol>
+          <div><label for="myCode">내 기록 코드</label><textarea id="myCode" class="code" rows="4" readonly></textarea></div>
+          <button type="button" class="btn primary big" id="copyMyCode">코드 복사</button>
+          <div id="mineBody"></div>
+        </div>
+        <div id="shareTeacher" class="pane" style="padding:0" hidden>
+          <h3 class="ctitle" style="font-size:22px">학생 코드 받기</h3>
+          <p class="hint">학생들이 보낸 코드를 한꺼번에 붙여 넣어도 돼요. 같은 기록은 한 번만 올라가요.</p>
+          <div><label for="importBox">받은 코드</label><textarea id="importBox" class="code" rows="5" placeholder="TRD1.으로 시작하는 코드를 붙여 넣으세요"></textarea></div>
+          <button type="button" class="btn" id="importCheck">코드 확인하기</button>
+          <div id="importPreview"></div>
+          <div id="ghBlock" class="preview" hidden>
+            <b>GitHub에 반영하기</b>
+            <ol class="steps">
+              <li>아래 버튼으로 <b>trades.json</b>을 내려받아요.</li>
+              <li>GitHub 저장소에서 <b>Add file → Upload files</b>로 그 파일을 올리고 <b>Commit changes</b>를 눌러요.</li>
+              <li>1~2분 뒤 학생들이 새로고침하면 새 기록이 보여요.</li>
+            </ol>
+            <button type="button" class="btn primary" id="dlData">trades.json 내려받기</button>
+          </div>
+          <hr style="border:0;border-top:1px solid var(--line);width:100%;margin:4px 0">
+          <div class="row"><button type="button" class="btn small" id="copyBackup">반 지도 전체 백업 코드 복사</button></div>
+          <p class="hint">백업 코드를 보관해 두면, 나중에 위 칸에 붙여 넣어 기록을 되살릴 수 있어요.</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <footer class="foot">
+    <form id="teacherLogin" class="tlogin" hidden novalidate>
+      <label for="tpw">선생님 비밀번호</label>
+      <div class="row"><input id="tpw" type="password" autocomplete="current-password"><button type="submit" class="btn primary small">확인</button></div>
+      <p id="tmsg" class="formmsg" role="alert"></p>
+    </form>
+    <button type="button" class="linkbtn" id="modeToggle" hidden>선생님용 화면</button>
+  </footer>
+  <div id="toast" class="toast" role="status" hidden></div>
+</div>
+</template>
+<script type="application/json" id="trade-data">{"v":1,"entries":[]}</script>
+<script type="application/json" id="world-data">__WORLD_JSON__</script>
+<script id="app-script">
+(function () {
+  'use strict';
+  var SKELETON = '__SKELETON__';
+  var WORLD = JSON.parse(document.getElementById('world-data').textContent);
+  var INFO = WORLD.info, W = WORLD.w, H = WORLD.h;
+  var ALWAYS_DOT = ['SG', 'HK', 'BH', 'MT', 'MV', 'MU'];
+  var DEFAULT_POP = ['KR', 'CN', 'US', 'JP', 'VN', 'DE', 'AU', 'SA', 'IN', 'TW', 'BR', 'ID'];
+  var NS = 'http://www.w3.org/2000/svg';
+
+  if (!document.body) document.documentElement.appendChild(document.createElement('body'));
+  document.querySelector('.app') || document.body.appendChild(document.getElementById('app-markup').content.cloneNode(true));
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- storage helpers ---------- */
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} }
+  function jparse(s, d) { try { var v = JSON.parse(s); return v == null ? d : v; } catch (e) { return d; } }
+
+  /* ---------- data ---------- */
+  function newId() { var a = 'abcdefghijkmnpqrstuvwxyz23456789', s = ''; for (var i = 0; i < 12; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+  function str(v, n) { return typeof v === 'string' ? v.trim().slice(0, n) : (typeof v === 'number' ? String(v).slice(0, n) : ''); }
+  function clean(e) {
+    if (!e || typeof e !== 'object') return null;
+    var f = String(e.f || ''), t = String(e.t || '');
+    if (!INFO[f] || !INFO[t] || f === t) return null;
+    var items = Array.isArray(e.items) ? e.items : [];
+    items = items.map(function (s) { return str(s, 40); }).filter(Boolean).slice(0, 20);
+    if (!items.length) return null;
+    var yr = parseInt(e.yr, 10);
+    return {
+      id: /^[A-Za-z0-9_-]{6,40}$/.test(e.id || '') ? e.id : newId(), f: f, t: t, items: items,
+      amt: str(e.amt, 40), yr: yr > 1800 && yr < 2200 ? yr : null, note: str(e.note, 240), by: str(e.by, 30),
+      at: typeof e.at === 'number' && isFinite(e.at) ? e.at : Date.now()
+    };
+  }
+  function cleanList(arr) { var out = [], seen = {}; (Array.isArray(arr) ? arr : []).forEach(function (e) { var c = clean(e); if (c && !seen[c.id]) { seen[c.id] = 1; out.push(c); } }); return out; }
+
+  var base = [], baseIds = {};
+  function setBase(list) { base = list; baseIds = {}; base.forEach(function (e) { baseIds[e.id] = 1; }); }
+  setBase(cleanList(jparse(document.getElementById('trade-data').textContent, {}).entries));
+  var backend = 'none'; // 'artifact': Claude artifact saves itself · 'file': static hosting, teacher downloads trades.json
+
+  var DEMO = [
+    { f: 'KR', t: 'CN', items: ['반도체', '디스플레이', '석유화학 제품'] },
+    { f: 'CN', t: 'KR', items: ['반도체', '컴퓨터', '철강', '배터리 재료'] },
+    { f: 'KR', t: 'US', items: ['자동차', '반도체', '자동차 부품'] },
+    { f: 'US', t: 'KR', items: ['원유', '천연가스', '반도체 장비', '소고기'] },
+    { f: 'KR', t: 'VN', items: ['반도체', '디스플레이 부품'] },
+    { f: 'VN', t: 'KR', items: ['휴대폰 부품', '옷'] },
+    { f: 'AU', t: 'KR', items: ['철광석', '석탄', '소고기'] },
+    { f: 'SA', t: 'KR', items: ['원유'] },
+    { f: 'KR', t: 'JP', items: ['석유 제품', '철강'] },
+    { f: 'JP', t: 'KR', items: ['반도체 장비', '화학 제품'] }
+  ].map(function (e, i) { return { id: 'demo' + i, f: e.f, t: e.t, items: e.items, amt: '', yr: null, note: '', by: '', at: 0, src: 'demo' }; });
+
+  var mine = cleanList(jparse(lsGet('tradeMap.mine'), []));
+  var uploadedNow = 0;
+  function absorbUploaded() {
+    var n = mine.filter(function (e) { return baseIds[e.id]; }).length;
+    if (n) { mine = mine.filter(function (e) { return !baseIds[e.id]; }); saveMine(); uploadedNow += n; }
+    return n;
+  }
+  absorbUploaded();
+  function saveMine() { lsSet('tradeMap.mine', JSON.stringify(mine)); }
+
+  var pending = reconcilePending(jparse(ssGet('tradeMap.pending'), null));
+  function reconcilePending(p) {
+    if (!p || typeof p !== 'object') return { add: [], del: [] };
+    var add = cleanList(p.add).filter(function (e) { return !baseIds[e.id]; });
+    var del = (Array.isArray(p.del) ? p.del : []).filter(function (id) { return typeof id === 'string' && baseIds[id]; });
+    return { add: add, del: del };
+  }
+  function savePending() { ssSet('tradeMap.pending', (pending.add.length || pending.del.length) ? JSON.stringify(pending) : null); }
+  savePending();
+  function hasPending() { return pending.add.length + pending.del.length > 0; }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function plain(e) { return { id: e.id, f: e.f, t: e.t, items: e.items, amt: e.amt, yr: e.yr, note: e.note, by: e.by, at: e.at }; }
+  function canon(list) { return JSON.stringify(list.map(plain).sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; })); }
+  var draft = null; // file backend: the teacher's edited copy of the class entries, not yet uploaded
+  function loadDraft() { var d = jparse(lsGet('tradeMap.draft'), null); draft = d && Array.isArray(d.entries) ? cleanList(d.entries) : null; saveDraft(); }
+  function saveDraft() { if (!draft || canon(draft) === canon(base)) { draft = null; lsDel('tradeMap.draft'); } else lsSet('tradeMap.draft', JSON.stringify({ entries: draft.map(plain) })); }
+  function dataFileText(list) { return '{"v":1,"entries":[\n' + list.map(function (e) { return JSON.stringify(plain(e)); }).join(',\n') + '\n]}\n'; }
+  function downloadData() {
+    var blob = new Blob([dataFileText(classEntries())], { type: 'application/json' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'trades.json';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    toast('trades.json을 내려받았어요. GitHub 저장소의 같은 파일에 덮어 올려 주세요.', 6000);
+  }
+  function classEntries() {
+    if (backend === 'sheet') return base.filter(function (e) { return !hiddenIds[e.id]; });
+    if (backend === 'file' && draft) return draft.slice();
+    var dels = {}; pending.del.forEach(function (id) { dels[id] = 1; });
+    var list = base.filter(function (e) { return !dels[e.id]; });
+    var ids = {}; list.forEach(function (e) { ids[e.id] = 1; });
+    pending.add.forEach(function (e) { if (!ids[e.id]) list.push(e); });
+    return list;
+  }
+
+  /* ---------- UI state ---------- */
+  var ui = jparse(ssGet('tradeMap.ui'), {});
+  ssSet('tradeMap.ui', null);
+  var state = {
+    mode: 'loading', // 'teacher' | 'student'
+    tab: ['explore', 'form', 'list', 'share'].indexOf(ui.tab) >= 0 ? ui.tab : 'explore',
+    selected: INFO[ui.selected] ? ui.selected : null,
+    demo: false, a: null, b: null, activeSlot: 'a', busy: false,
+    vb: { x: 0, y: 0, w: W, h: H }
+  };
+  function allEntries() {
+    if (state.demo) return DEMO;
+    var cls = classEntries().map(function (e) { return Object.assign({ src: 'class' }, e); });
+    var my = mine.map(function (e) { return Object.assign({ src: 'mine' }, e); });
+    return cls.concat(my);
+  }
+  function buildLinks(entries) {
+    var map = {}, list = [];
+    entries.forEach(function (e) {
+      var k = e.f + '>' + e.t;
+      if (!map[k]) { map[k] = { key: k, f: e.f, t: e.t, entries: [], mineOnly: true }; list.push(map[k]); }
+      map[k].entries.push(e);
+      if (e.src !== 'mine') map[k].mineOnly = false;
+    });
+    return list;
+  }
+  function itemsOf(link) { var seen = {}, out = []; link.entries.forEach(function (e) { e.items.forEach(function (it) { var n = it.replace(/\s+/g, ''); if (!seen[n]) { seen[n] = 1; out.push(it); } }); }); return out; }
+
+  /* ---------- text helpers ---------- */
+  function josa(word, pair) {
+    var c = word.charCodeAt(word.length - 1), p = pair.split('/');
+    var has = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 > 0 : false;
+    return word + (has ? p[0] : p[1]);
+  }
+  function nm(k) { return INFO[k] ? INFO[k].n : k; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      var v = props[k];
+      if (k === 'class') el.className = v;
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
+    });
+    for (var i = 2; i < arguments.length; i++) appendKid(el, arguments[i]);
+    return el;
+  }
+  function appendKid(el, c) { if (c == null || c === false) return; if (Array.isArray(c)) { c.forEach(function (x) { appendKid(el, x); }); return; } el.append(c instanceof Node ? c : String(c)); }
+  var toastTimer;
+  function toast(msg, ms) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, ms || 3800); }
+
+  /* ---------- search ---------- */
+  var KEYS = Object.keys(INFO);
+  function norm(s) { return String(s || '').toLowerCase().replace(/[\s·.\-()]/g, ''); }
+  var SEARCH = KEYS.map(function (k) { var i = INFO[k]; return { k: k, n: norm(i.n), a: (i.a || []).map(norm), e: norm(i.e) }; });
+  function degreeMap() { var d = {}; buildLinks(allEntries()).forEach(function (l) { d[l.f] = (d[l.f] || 0) + 1; d[l.t] = (d[l.t] || 0) + 1; }); return d; }
+  function search(q) {
+    q = norm(q);
+    if (!q) {
+      var deg = degreeMap();
+      var used = Object.keys(deg).sort(function (x, y) { return deg[y] - deg[x]; });
+      DEFAULT_POP.forEach(function (k) { if (used.indexOf(k) < 0) used.push(k); });
+      return used.slice(0, 10);
+    }
+    var scored = [];
+    SEARCH.forEach(function (s) {
+      var sc = -1;
+      if (s.n === q || s.a.indexOf(q) >= 0) sc = 0;
+      else if (s.n.indexOf(q) === 0) sc = 1;
+      else if (s.a.some(function (a) { return a.indexOf(q) === 0; })) sc = 2;
+      else if (s.n.indexOf(q) > 0) sc = 3;
+      else if (s.a.some(function (a) { return a.indexOf(q) > 0; }) || s.e.indexOf(q) >= 0) sc = 4;
+      if (sc >= 0) scored.push([sc, s.n.length, s.k]);
+    });
+    scored.sort(function (x, y) { return x[0] - y[0] || x[1] - y[1]; });
+    return scored.map(function (x) { return x[2]; });
+  }
+  function findExact(text) { var q = norm(text); if (!q) return null; var r = SEARCH.filter(function (s) { return s.n === q || s.a.indexOf(q) >= 0; }); if (r.length) return r[0].k; var m = search(text); return m.length === 1 ? m[0] : null; }
+
+  function makeCombo(input, opts) {
+    var list = input.parentElement.querySelector('.opts'), items = [], idx = -1;
+    list.id = input.id + '-list'; input.setAttribute('aria-controls', list.id);
+    function close() { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+    function show() {
+      items = search(input.value).slice(0, 8); idx = -1; list.textContent = '';
+      var deg = degreeMap();
+      items.forEach(function (k, i) {
+        var li = h('li', { role: 'option', id: input.id + '-o' + i, 'aria-selected': 'false' }, h('span', null, nm(k)), deg[k] ? h('small', null, '화살표 ' + deg[k]) : null);
+        li.addEventListener('pointerdown', function (ev) { ev.preventDefault(); pick(k); });
+        list.appendChild(li);
+      });
+      list.hidden = !items.length; input.setAttribute('aria-expanded', items.length ? 'true' : 'false');
+    }
+    function mark() { Array.prototype.forEach.call(list.children, function (li, i) { li.setAttribute('aria-selected', i === idx ? 'true' : 'false'); }); if (idx >= 0) { input.setAttribute('aria-activedescendant', input.id + '-o' + idx); list.children[idx].scrollIntoView({ block: 'nearest' }); } }
+    function pick(k) { input.value = opts.keepText === false ? '' : nm(k); close(); opts.onPick(k); }
+    input.addEventListener('input', show);
+    input.addEventListener('focus', function () { if (opts.onFocus) opts.onFocus(); show(); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) show(); idx = Math.min(idx + 1, items.length - 1); mark(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); idx = Math.max(idx - 1, 0); mark(); }
+      else if (e.key === 'Enter') { if (!list.hidden && items.length) { e.preventDefault(); pick(items[Math.max(idx, 0)]); } }
+      else if (e.key === 'Escape') close();
+    });
+    input.addEventListener('blur', function () {
+      setTimeout(function () {
+        close();
+        if (opts.keepText === false) return;
+        var cur = opts.get(), ex = findExact(input.value);
+        if (ex) { input.value = nm(ex); if (ex !== cur) opts.onPick(ex); }
+        else if (!input.value.trim()) { if (cur) opts.onPick(null); }
+        else input.value = cur ? nm(cur) : '';
+      }, 150);
+    });
+  }
+
+  /* ---------- map ---------- */
+  var svg = $('map'), lands = $('lands'), over = $('over');
+  var landEls = {};
+  (function drawLands() {
+    var frag = document.createDocumentFragment();
+    WORLD.shapes.forEach(function (s) {
+      var p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', s[1]); p.setAttribute('class', 'land'); p.setAttribute('data-k', s[0]);
+      var t = document.createElementNS(NS, 'title'); t.textContent = nm(s[0]); p.appendChild(t);
+      (landEls[s[0]] = landEls[s[0]] || []).push(p); frag.appendChild(p);
+    });
+    lands.appendChild(frag);
+    $('equator').setAttribute('d', 'M-1000 ' + WORLD.eq + 'H2000');
+  })();
+
+  function unitsPerPx() { var r = svg.getBoundingClientRect(); return r.width ? state.vb.w / r.width : 1; }
+  function setVB() { var v = state.vb; svg.setAttribute('viewBox', v.x + ' ' + v.y + ' ' + v.w + ' ' + v.h); }
+  function clampVB() {
+    var v = state.vb; v.w = Math.max(W / 10, Math.min(W, v.w)); v.h = v.w * H / W;
+    v.x = Math.max(0, Math.min(W - v.w, v.x)); v.y = Math.max(0, Math.min(H - v.h, v.y));
+  }
+  function zoomAt(mx, my, factor) {
+    var v = state.vb, nw = Math.max(W / 10, Math.min(W, v.w / factor)), f = nw / v.w;
+    v.x = mx - (mx - v.x) * f; v.y = my - (my - v.y) * f; v.w = nw; clampVB(); setVB(); scheduleOverlay();
+  }
+  function clientToMap(cx, cy) { var r = svg.getBoundingClientRect(), s = state.vb.w / r.width; return [state.vb.x + (cx - r.left) * s, state.vb.y + (cy - r.top) * s]; }
+  function focusOn(k) {
+    var i = INFO[k], v = state.vb; if (!i || v.w >= W) return;
+    if (i.x < v.x || i.x > v.x + v.w || i.y < v.y || i.y > v.y + v.h) { v.x = i.x - v.w / 2; v.y = i.y - v.h / 2; clampVB(); setVB(); }
+  }
+
+  var ptrs = new Map(), moved = false, pinch0 = null;
+  svg.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
+    if (ptrs.size === 1) moved = false;
+    if (ptrs.size === 2) pinch0 = pinchInfo();
+  });
+  function pinchInfo() { var a = Array.from(ptrs.values()); return { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), cx: (a[0].x + a[1].x) / 2, cy: (a[0].y + a[1].y) / 2 }; }
+  window.addEventListener('pointermove', function (e) {
+    var p = ptrs.get(e.pointerId); if (!p) return;
+    var dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 5) moved = true;
+    if (ptrs.size === 1 && moved) {
+      var s = unitsPerPx(); state.vb.x -= dx * s; state.vb.y -= dy * s; clampVB(); setVB(); svg.classList.add('dragging');
+    }
+    p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size === 2 && pinch0) {
+      var now = pinchInfo(); if (now.d > 0 && pinch0.d > 0) { var m = clientToMap(now.cx, now.cy); zoomAt(m[0], m[1], now.d / pinch0.d); }
+      var s2 = unitsPerPx(); state.vb.x -= (now.cx - pinch0.cx) * s2; state.vb.y -= (now.cy - pinch0.cy) * s2; clampVB(); setVB();
+      pinch0 = now; moved = true;
+    }
+  });
+  function endPtr(e) { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = null; if (!ptrs.size) { svg.classList.remove('dragging'); scheduleOverlay(); } }
+  window.addEventListener('pointerup', endPtr); window.addEventListener('pointercancel', endPtr);
+  svg.addEventListener('wheel', function (e) { e.preventDefault(); var m = clientToMap(e.clientX, e.clientY); zoomAt(m[0], m[1], Math.exp(-e.deltaY * 0.0018)); }, { passive: false });
+  svg.addEventListener('click', function (e) {
+    if (moved) { moved = false; return; }
+    var t = e.target.closest('[data-k],[data-link]');
+    if (!t) { if (state.tab === 'explore' && state.selected) { state.selected = null; renderAll(); } return; }
+    if (t.hasAttribute('data-link')) { var parts = t.getAttribute('data-link').split('>'); selectCountry(parts[0], true); return; }
+    countryClicked(t.getAttribute('data-k'));
+  });
+  $('zoomIn').addEventListener('click', function () { var v = state.vb; zoomAt(v.x + v.w / 2, v.y + v.h / 2, 1.6); });
+  $('zoomOut').addEventListener('click', function () { var v = state.vb; zoomAt(v.x + v.w / 2, v.y + v.h / 2, 1 / 1.6); });
+  $('zoomReset').addEventListener('click', function () { state.vb = { x: 0, y: 0, w: W, h: H }; setVB(); scheduleOverlay(); });
+  var ovRaf = 0;
+  function scheduleOverlay() { if (!ovRaf) ovRaf = requestAnimationFrame(function () { ovRaf = 0; renderOverlay(); }); }
+  window.addEventListener('resize', scheduleOverlay);
+
+  function r1(n) { return Math.round(n * 10) / 10; }
+  function linkGeom(l, s) {
+    var A = INFO[l.f], B = INFO[l.t];
+    var ax = A.x, ay = A.y, bx = B.x, by = B.y, shift = 0;
+    if (bx - ax > W / 2) { bx -= W; shift = W; } else if (ax - bx > W / 2) { bx += W; shift = -W; }
+    var dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    var bend = Math.max(L * 0.17, 14 * s);
+    var cx = (ax + bx) / 2 + uy * bend, cy = (ay + by) / 2 - ux * bend;
+    var pad0 = 5 * s, pad1 = 7 * s;
+    var sx0 = cx - ax, sy0 = cy - ay, sl0 = Math.hypot(sx0, sy0) || 1;
+    var x0 = ax + sx0 / sl0 * pad0, y0 = ay + sy0 / sl0 * pad0;
+    var ex = bx - cx, ey = by - cy, el = Math.hypot(ex, ey) || 1; ex /= el; ey /= el;
+    var tipx = bx - ex * pad1, tipy = by - ey * pad1;
+    var mx = 0.25 * x0 + 0.5 * cx + 0.25 * tipx, my = 0.25 * y0 + 0.5 * cy + 0.25 * tipy;
+    return { x0: x0, y0: y0, cx: cx, cy: cy, tipx: tipx, tipy: tipy, ex: ex, ey: ey, mx: mx, my: my, shift: shift };
+  }
+  function linkSVG(l, g, cls, w, s, dash, hitOnly) {
+    var al = (5 + w * 1.6) * s, aw = (3 + w * 0.9) * s;
+    var lx = g.tipx - g.ex * al * 0.6, ly = g.tipy - g.ey * al * 0.6;
+    var d = 'M' + r1(g.x0) + ' ' + r1(g.y0) + 'Q' + r1(g.cx) + ' ' + r1(g.cy) + ' ' + r1(lx) + ' ' + r1(ly);
+    var bx = g.tipx - g.ex * al, by = g.tipy - g.ey * al;
+    var head = 'M' + r1(g.tipx) + ' ' + r1(g.tipy) + 'L' + r1(bx - g.ey * aw) + ' ' + r1(by + g.ex * aw) + 'L' + r1(bx + g.ey * aw) + ' ' + r1(by - g.ex * aw) + 'Z';
+    var tip = esc(nm(l.f) + ' → ' + nm(l.t) + ': ' + itemsOf(l).join(', '));
+    var one = function (tx) {
+      var tr = tx ? ' transform="translate(' + tx + ' 0)"' : '';
+      return '<g' + tr + '>' +
+        '<path class="lk ' + cls + '" d="' + d + '" stroke-width="' + r1(w * s * 10) / 10 + '"' + (dash ? ' stroke-dasharray="' + r1(5 * s) + ' ' + r1(4 * s) + '"' : '') + '></path>' +
+        '<path class="ah ' + cls + '" d="' + head + '"></path>' +
+        '<path class="hit" data-link="' + esc(l.key) + '" d="' + d + '" stroke-width="' + r1(12 * s) + '"><title>' + tip + '</title></path></g>';
+    };
+    return one(0) + (g.shift ? one(g.shift) : '');
+  }
+  function renderOverlay() {
+    var s = unitsPerPx(), links = buildLinks(allEntries()), sel = state.tab === 'explore' ? state.selected : null;
+    var involved = {}, conn = {};
+    links.forEach(function (l) { involved[l.f] = 1; involved[l.t] = 1; if (sel === l.f) conn[l.t] = 1; if (sel === l.t) conn[l.f] = 1; });
+    var slots = {}; if (state.tab === 'form') { if (state.a) slots[state.a] = 1; if (state.b) slots[state.b] = 1; }
+    // land classes
+    Object.keys(landEls).forEach(function (k) {
+      var c = 'land';
+      if (slots[k]) c += ' slot';
+      else if (sel === k) c += ' sel';
+      else if (sel && conn[k]) c += ' conn';
+      else if (involved[k]) c += ' inv';
+      if (sel && sel !== k && !conn[k]) c += ' dimmed';
+      landEls[k].forEach(function (el) { el.setAttribute('class', c); });
+    });
+    var back = '', front = '', pills = '';
+    links.forEach(function (l) {
+      var n = l.entries.length, w = 1.5 + Math.min(n - 1, 4) * 0.5, cls = 'base', hi = false;
+      if (sel) { if (l.f === sel) { cls = 'out'; hi = true; } else if (l.t === sel) { cls = 'in'; hi = true; } else cls = 'dim'; }
+      if (hi) w *= 1.5;
+      var g = linkGeom(l, s), svgs = linkSVG(l, g, cls, w, s, l.mineOnly);
+      if (hi) {
+        front += svgs;
+        var txt = itemsOf(l).join(', '); if (txt.length > 16) txt = txt.slice(0, 15) + '…';
+        var mx = g.mx; if (mx < 0) mx += W; else if (mx > W) mx -= W;
+        pills += '<text class="pill ' + cls + '" x="' + r1(mx) + '" y="' + r1(g.my) + '" text-anchor="middle" dominant-baseline="middle" font-size="' + r1(12 * s * 10) / 10 + '" stroke-width="' + r1(3.5 * s * 10) / 10 + '">' + esc(txt) + '</text>';
+      } else back += svgs;
+    });
+    // country markers
+    var marks = '', labels = '';
+    var dotKeys = {}; ALWAYS_DOT.forEach(function (k) { dotKeys[k] = 1; }); Object.keys(involved).forEach(function (k) { dotKeys[k] = 1; }); if (sel) dotKeys[sel] = 1; Object.keys(slots).forEach(function (k) { dotKeys[k] = 1; });
+    Object.keys(dotKeys).forEach(function (k) {
+      var i = INFO[k]; if (!i) return;
+      var st = sel === k || slots[k] ? 'sel' : (conn[k] ? 'conn' : '');
+      if (i.dot) marks += '<circle class="dotc ' + st + '" data-k="' + k + '" cx="' + i.x + '" cy="' + i.y + '" r="' + r1((st ? 5 : 3.6) * s * 10) / 10 + '" stroke-width="' + r1(s * 10) / 10 + '"><title>' + esc(i.n) + '</title></circle>';
+      else if (involved[k] || st) marks += '<circle class="node ' + st + '" cx="' + i.x + '" cy="' + i.y + '" r="' + r1((st === 'sel' ? 3.6 : 2.6) * s * 10) / 10 + '" stroke-width="' + r1(1.2 * s * 10) / 10 + '" pointer-events="none"></circle>';
+    });
+    var labelKeys = sel ? [sel].concat(Object.keys(conn)) : Object.keys(involved).concat(Object.keys(slots));
+    var seenL = {};
+    labelKeys.forEach(function (k) {
+      if (seenL[k] || !INFO[k]) return; seenL[k] = 1;
+      var i = INFO[k], big = k === sel || slots[k], fs = (big ? 16 : 12) * s;
+      labels += '<text class="lbl' + (big ? ' big' : '') + '" x="' + i.x + '" y="' + r1(i.y + fs * 1.15) + '" text-anchor="middle" font-size="' + r1(fs * 10) / 10 + '" stroke-width="' + r1(3.5 * s * 10) / 10 + '">' + esc(i.n) + '</text>';
+    });
+    over.innerHTML = '<text class="eq-label" x="' + r1(state.vb.x + 6 * s) + '" y="' + r1(WORLD.eq - 4 * s) + '" font-size="' + r1(10 * s * 10) / 10 + '">적도</text>' + back + marks + front + labels + pills;
+  }
+
+  /* ---------- country interactions ---------- */
+  function countryClicked(k) {
+    if (!INFO[k]) return;
+    if (state.tab === 'form') { setSlot(state.activeSlot || (state.a ? 'b' : 'a'), k); return; }
+    if (state.selected === k) { state.selected = null; renderAll(); return; }
+    selectCountry(k);
+  }
+  function selectCountry(k, keepZoom) {
+    state.selected = k; state.tab = 'explore'; if (!keepZoom) focusOn(k); renderAll();
+  }
+  function setSlot(slot, k) {
+    if (slot === 'a') state.a = k; else state.b = k;
+    $(slot === 'a' ? 'fa' : 'fb').value = k ? nm(k) : '';
+    if (k) state.activeSlot = slot === 'a' ? (state.b ? 'a' : 'b') : (state.a ? 'b' : 'a');
+    updateFormLabels(); scheduleOverlay();
+  }
+  function updateFormLabels() {
+    var A = state.a ? nm(state.a) : 'A', B = state.b ? nm(state.b) : 'B';
+    $('lgAB').textContent = A + ' → ' + B + ' 수출';
+    $('lgBA').textContent = B + ' → ' + A + ' 수출';
+    document.querySelectorAll('.slot').forEach(function (el) { el.classList.toggle('active', state.tab === 'form' && el.getAttribute('data-slot') === state.activeSlot); });
+  }
+
+  /* ---------- panels ---------- */
+  function entryMeta(e) {
+    var bits = []; if (e.yr) bits.push(e.yr + '년'); if (e.amt) bits.push(e.amt); if (e.by) bits.push(e.by);
+    var line = h('div', null, bits.join(' · '), e.src === 'mine' ? h('span', { class: 'tag mine' }, backend === 'sheet' ? (sync.sending ? '저장하는 중…' : '아직 저장 안 됨') : '내 기록 · 아직 안 보냄') : null, e.src === 'class' && backend === 'sheet' && myIds[e.id] ? h('span', { class: 'tag self' }, '내가 쓴 기록') : null, e.src === 'demo' ? h('span', { class: 'tag demo' }, '예시') : null);
+    return [bits.length || e.src === 'mine' || e.src === 'demo' ? line : null, e.note ? h('div', { class: 'note' }, e.note) : null];
+  }
+  function renderExplore() {
+    var body = $('exploreBody'); body.textContent = '';
+    var links = buildLinks(allEntries()), sel = state.selected;
+    if (!sel) {
+      var deg = degreeMap(), keys = Object.keys(deg).sort(function (a, b) { return deg[b] - deg[a]; });
+      body.append(h('p', { class: 'empty' }, '지도에서 나라를 누르거나 위에서 찾아보세요. 고른 나라와 무역하는 나라들이 색으로 표시돼요.'));
+      if (keys.length) {
+        body.append(h('div', { class: 'sect' }, h('h3', null, '화살표가 많은 나라'),
+          h('div', { class: 'popular' }, keys.slice(0, 14).map(function (k) { return h('button', { type: 'button', onclick: function () { selectCountry(k); } }, nm(k), h('small', null, deg[k])); }))));
+      }
+      return;
+    }
+    var outs = links.filter(function (l) { return l.f === sel; }), ins = links.filter(function (l) { return l.t === sel; });
+    var partners = {}; outs.forEach(function (l) { partners[l.t] = 1; }); ins.forEach(function (l) { partners[l.f] = 1; });
+    var n = Object.keys(partners).length;
+    body.append(h('div', null, h('h2', { class: 'ctitle' }, nm(sel)), h('p', { class: 'csub' }, n ? '연결된 나라 ' + n + '곳 · 수출 ' + outs.length + ' · 수입 ' + ins.length : '아직 연결된 나라가 없어요')));
+    body.append(h('div', { class: 'row' },
+      h('button', { type: 'button', class: 'btn primary', onclick: function () { state.a = sel; state.b = null; state.activeSlot = 'b'; switchTab('form'); setSlot('a', sel); setTimeout(function () { $('fb').focus(); }, 0); } }, '이 나라로 기록하기'),
+      h('button', { type: 'button', class: 'btn', onclick: function () { state.selected = null; renderAll(); } }, '선택 해제')));
+    function section(kind, arr) {
+      var isOut = kind === 'out';
+      var title = isOut ? josa(nm(sel), '이/가') + ' 파는 물건 (수출)' : josa(nm(sel), '이/가') + ' 사 오는 물건 (수입)';
+      var wrap = h('div', { class: 'sect ' + kind }, h('h3', null, h('span', { class: 'sw' }), title));
+      if (!arr.length) { wrap.append(h('p', { class: 'empty' }, isOut ? '아직 수출 기록이 없어요.' : '아직 수입 기록이 없어요.')); return wrap; }
+      var box = h('div', { style: 'display:flex;flex-direction:column;gap:8px' });
+      arr.forEach(function (l) {
+        var other = isOut ? l.t : l.f;
+        box.append(h('div', { class: 'partner' },
+          h('div', { class: 'who' }, isOut ? '→ ' : '← ', h('button', { type: 'button', class: 'linkbtn', onclick: function () { selectCountry(other); } }, nm(other)), isOut ? '에 팔아요' : '에서 사 와요'),
+          h('div', { class: 'chips' }, itemsOf(l).map(function (it) { return h('span', { class: 'item' }, it); })),
+          h('div', { class: 'meta' }, l.entries.map(entryMeta))));
+      });
+      wrap.append(box); return wrap;
+    }
+    body.append(section('out', outs), section('in', ins));
+  }
+  function canDelete(e) { return e.src === 'mine' || (e.src === 'class' && (state.mode === 'teacher' || (backend === 'sheet' && !!myIds[e.id]))); }
+  function deleteEntry(e) {
+    if (e.src === 'class' && backend === 'sheet') {
+      hiddenIds[e.id] = 1; renderAll();
+      sheetPost({ action: 'delete', id: e.id, key: devKey, password: teacherPw || undefined }).then(function (j) {
+        if (j && j.ok) { delete myIds[e.id]; saveMyIds(); toast('기록을 지웠어요.'); }
+        else { delete hiddenIds[e.id]; toast(j && j.error === 'forbidden' ? '이 기록은 지울 수 없어요. 내가 쓴 기록만 지울 수 있어요.' : '지우지 못했어요. 잠시 뒤에 다시 해 보세요.', 5000); }
+        return refreshSheet(true);
+      }, function () { delete hiddenIds[e.id]; renderAll(); toast('지우지 못했어요. 인터넷 연결을 확인해 주세요.', 5000); });
+      return;
+    }
+    if (e.src === 'mine') { mine = mine.filter(function (x) { return x.id !== e.id; }); saveMine(); toast('내 기록을 지웠어요.'); renderAll(); }
+    else if (e.src === 'class' && state.mode === 'teacher') {
+      if (pending.add.some(function (x) { return x.id === e.id; })) { pending.add = pending.add.filter(function (x) { return x.id !== e.id; }); savePending(); renderAll(); return; }
+      commit({ del: [e.id] }, '기록을 지웠어요.');
+    }
+  }
+  function renderList() {
+    var body = $('listBody'); body.textContent = '';
+    var q = $('listFilter').value, keys = q.trim() ? search(q) : null, keySet = {};
+    if (keys) keys.forEach(function (k) { keySet[k] = 1; });
+    var entries = allEntries().filter(function (e) { return !keys || keySet[e.f] || keySet[e.t]; })
+      .sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    if (!entries.length) { body.append(h('p', { class: 'empty' }, keys ? '찾는 나라의 기록이 없어요.' : '아직 기록이 없어요. 기록하기에서 첫 기록을 올려 보세요.')); return; }
+    body.append(h('p', { class: 'hint', style: 'margin-bottom:8px' }, '기록 ' + entries.length + '개'));
+    var ul = h('ul', { class: 'list' });
+    entries.forEach(function (e) {
+      var acts = null;
+      if (canDelete(e)) {
+        var b = h('button', { type: 'button', class: 'btn small danger' }, '지우기'), armed = false, timer;
+        b.addEventListener('click', function () {
+          if (!armed) { armed = true; b.classList.add('armed'); b.textContent = '정말 지울까요?'; timer = setTimeout(function () { armed = false; b.classList.remove('armed'); b.textContent = '지우기'; }, 4000); return; }
+          clearTimeout(timer); deleteEntry(e);
+        });
+        acts = h('div', { class: 'acts' }, b);
+      }
+      ul.append(h('li', null,
+        h('div', { class: 'route' }, h('button', { type: 'button', class: 'linkbtn', onclick: function () { selectCountry(e.f); } }, nm(e.f)), h('span', { class: 'arr' }, '→'), h('button', { type: 'button', class: 'linkbtn', onclick: function () { selectCountry(e.t); } }, nm(e.t))),
+        acts,
+        h('div', { class: 'chips' }, e.items.map(function (it) { return h('span', { class: 'item' }, it); })),
+        h('div', { class: 'meta' }, entryMeta(e))));
+    });
+    body.append(ul);
+  }
+
+  /* ---------- codes ---------- */
+  function toB64url(str) { var bytes = new TextEncoder().encode(str), bin = ''; for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function fromB64url(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var bin = atob(s), bytes = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return new TextDecoder().decode(bytes); }
+  function encodeEntries(list) { return 'TRD1.' + toB64url(JSON.stringify(list.map(function (e) { return { id: e.id, f: e.f, t: e.t, items: e.items, amt: e.amt, yr: e.yr, note: e.note, by: e.by, at: e.at }; }))); }
+  function decodeCodes(text) {
+    var re = /TRD1\.([A-Za-z0-9_-]+)/g, m, out = [], bad = 0;
+    while ((m = re.exec(text))) { try { out = out.concat(cleanList(JSON.parse(fromB64url(m[1])))); } catch (err) { bad++; } }
+    var seen = {}; out = out.filter(function (e) { if (seen[e.id]) return false; seen[e.id] = 1; return true; });
+    return { entries: out, bad: bad };
+  }
+  function copyText(text, area, okMsg) {
+    var fallback = function () { if (area) { area.focus(); area.select(); } toast('코드를 선택해 두었어요. Ctrl+C(또는 길게 눌러 복사)로 복사하세요.'); };
+    try { navigator.clipboard.writeText(text).then(function () { toast(okMsg); }, fallback); } catch (e) { fallback(); }
+  }
+  function renderShare() {
+    var teacher = state.mode === 'teacher';
+    $('shareStudent').hidden = teacher; $('shareTeacher').hidden = !teacher;
+    if (teacher) return;
+    var code = mine.length ? encodeEntries(mine) : '';
+    $('myCode').value = code; $('myCode').placeholder = '기록하기에서 지도에 그리면 여기에 코드가 생겨요.';
+    $('copyMyCode').disabled = !mine.length;
+    var body = $('mineBody'); body.textContent = '';
+    if (!mine.length) { body.append(h('p', { class: 'empty' }, uploadedNow ? '보낸 기록이 반 지도에 올라갔어요. 새로 조사한 내용이 있으면 기록하기에서 그려 보세요.' : '아직 보낼 기록이 없어요.')); return; }
+    body.append(h('p', { class: 'hint' }, '이 코드에 담긴 기록 ' + mine.length + '개 · 선생님이 반 지도에 올리면 여기서 자동으로 사라져요.'));
+  }
+  $('copyMyCode').addEventListener('click', function () { if (mine.length) copyText($('myCode').value, $('myCode'), '코드를 복사했어요. 선생님께 보내 주세요!'); });
+  var importParsed = null;
+  $('importCheck').addEventListener('click', function () {
+    var r = decodeCodes($('importBox').value), box = $('importPreview'); box.textContent = '';
+    var have = {}; classEntries().forEach(function (e) { have[e.id] = 1; });
+    var fresh = r.entries.filter(function (e) { return !have[e.id]; });
+    importParsed = fresh;
+    if (!r.entries.length) { box.append(h('p', { class: 'formmsg' }, r.bad ? '코드를 읽지 못했어요. 코드가 잘리지 않았는지 확인해 주세요.' : 'TRD1.으로 시작하는 코드를 찾지 못했어요.')); return; }
+    var pv = h('div', { class: 'preview' }, h('b', null, '새 기록 ' + fresh.length + '개' + (r.entries.length - fresh.length ? ' · 이미 있는 기록 ' + (r.entries.length - fresh.length) + '개는 건너뛰어요' : '') + (r.bad ? ' · 읽지 못한 코드 ' + r.bad + '개' : '')));
+    fresh.slice(0, 30).forEach(function (e) { pv.append(h('div', null, nm(e.f) + ' → ' + nm(e.t) + ': ' + e.items.join(', ') + (e.by ? ' (' + e.by + ')' : ''))); });
+    if (fresh.length > 30) pv.append(h('div', { class: 'hint' }, '외 ' + (fresh.length - 30) + '개'));
+    if (fresh.length) pv.append(h('button', { type: 'button', class: 'btn primary', onclick: function () {
+      if (!importParsed || !importParsed.length) return;
+      state.demo = false; $('importBox').value = ''; commit({ add: importParsed }, '학생 기록 ' + importParsed.length + '개를 반 지도에 올렸어요.');
+    } }, fresh.length + '개 반 지도에 올리기'));
+    box.append(pv);
+  });
+  $('copyBackup').addEventListener('click', function () { var list = classEntries(); if (!list.length) { toast('아직 반 지도에 기록이 없어요.'); return; } copyText(encodeEntries(list), null, '백업 코드를 복사했어요. 안전한 곳에 붙여 넣어 보관하세요.'); });
+
+  /* ---------- form ---------- */
+  makeCombo($('fa'), { get: function () { return state.a; }, onPick: function (k) { setSlot('a', k); }, onFocus: function () { state.activeSlot = 'a'; updateFormLabels(); } });
+  makeCombo($('fb'), { get: function () { return state.b; }, onPick: function (k) { setSlot('b', k); }, onFocus: function () { state.activeSlot = 'b'; updateFormLabels(); } });
+  makeCombo($('exploreSearch'), { keepText: false, get: function () { return state.selected; }, onPick: function (k) { selectCountry(k); $('exploreSearch').blur(); } });
+  $('swap').addEventListener('click', function () {
+    var a = state.a; state.a = state.b; state.b = a;
+    $('fb').value = state.b ? nm(state.b) : '';
+    ['items', 'amt'].forEach(function (f) { var x = $(f + 'AB').value; $(f + 'AB').value = $(f + 'BA').value; $(f + 'BA').value = x; });
+    setSlot('a', state.a);
+  });
+  $('by').value = lsGet('tradeMap.by') || '';
+  function splitItems(s) { return s.split(/[,，、·\n]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+  $('tradeForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var msg = $('formMsg'); msg.textContent = '';
+    ['a', 'b'].forEach(function (sl) { var inp = $(sl === 'a' ? 'fa' : 'fb'); if (!state[sl] && inp.value.trim()) { var g = findExact(inp.value) || search(inp.value)[0]; if (g) setSlot(sl, g); } });
+    var missing = ['a', 'b'].filter(function (sl) { return !state[sl] && $(sl === 'a' ? 'fa' : 'fb').value.trim(); });
+    if (missing.length) { var mi = $(missing[0] === 'a' ? 'fa' : 'fb'); msg.textContent = '‘' + mi.value.trim() + '’ 나라를 찾지 못했어요. 이름을 조금만 적고 목록에서 골라 주세요.'; mi.focus(); return; }
+    if (!state.a || !state.b) { msg.textContent = '나라 A와 나라 B를 모두 골라 주세요.'; (state.a ? $('fb') : $('fa')).focus(); return; }
+    if (state.a === state.b) { msg.textContent = '서로 다른 두 나라를 골라 주세요.'; $('fb').focus(); return; }
+    var ab = splitItems($('itemsAB').value), ba = splitItems($('itemsBA').value);
+    if (!ab.length && !ba.length) { msg.textContent = '수출하는 물건을 한 칸 이상 적어 주세요.'; $('itemsAB').focus(); return; }
+    var yrRaw = $('yr').value.replace(/[^0-9]/g, ''), yr = yrRaw ? parseInt(yrRaw, 10) : null;
+    if (yrRaw && !(yr > 1800 && yr < 2200)) { msg.textContent = '연도는 2025처럼 네 자리 숫자로 적어 주세요.'; $('yr').focus(); return; }
+    var by = $('by').value.trim(); lsSet('tradeMap.by', by);
+    var common = { yr: yr, note: $('note').value, by: by, at: Date.now() };
+    var made = [];
+    if (ab.length) made.push(clean(Object.assign({ id: newId(), f: state.a, t: state.b, items: ab, amt: $('amtAB').value }, common)));
+    if (ba.length) made.push(clean(Object.assign({ id: newId(), f: state.b, t: state.a, items: ba, amt: $('amtBA').value }, common)));
+    made = made.filter(Boolean);
+    var first = state.a;
+    state.demo = false;
+    ['itemsAB', 'amtAB', 'itemsBA', 'amtBA', 'note'].forEach(function (id) { $(id).value = ''; });
+    var a = state.a; state.a = null; state.b = null; setSlot('a', null); setSlot('b', null); state.activeSlot = 'a';
+    if (state.mode === 'teacher') { state.selected = first; state.tab = 'explore'; commit({ add: made }, '반 지도에 그렸어요!'); return; }
+    mine = mine.concat(made); saveMine();
+    state.selected = a; state.tab = 'explore'; renderAll();
+    if (backend === 'sheet') { flushOutbox(true); return; }
+    toast('지도에 그렸어요! 보내기 탭에서 선생님께 코드를 보낼 수 있어요.', 5000);
+  });
+
+  /* ---------- teacher publishing ---------- */
+  var artifactNS = null;
+  function buildDocument(entries) {
+    var data = JSON.stringify({ v: 1, entries: entries }).replace(/</g, '\\u003c');
+    var S = 'script';
+    return SKELETON +
+      '<title>' + esc(document.title || '우리 반 무역 지도') + '</title>\n' +
+      '<meta name="claude:viewport-fit-sides" content="cover">\n' +
+      '<link id="app-fonts" rel="stylesheet" href="' + esc($('app-fonts').getAttribute('href')) + '">\n' +
+      '<style id="app-style">' + $('app-style').textContent + '</style>\n' +
+      '<template id="app-markup">' + $('app-markup').innerHTML + '</template>\n' +
+      '<' + S + ' type="application/json" id="trade-data">' + data + '</' + S + '>\n' +
+      '<' + S + ' type="application/json" id="world-data">' + $('world-data').textContent + '</' + S + '>\n' +
+      '<' + S + ' id="app-script">' + $('app-script').textContent + '</' + S + '>\n' +
+      '</body></html>';
+  }
+  function commit(ops, okMsg) {
+    if (backend === 'file') {
+      var dset = {}; (ops.del || []).forEach(function (id) { dset[id] = 1; });
+      var next = classEntries().filter(function (e) { return !dset[e.id]; }), ids = {};
+      next.forEach(function (e) { ids[e.id] = 1; });
+      (ops.add || []).forEach(function (e) { if (!ids[e.id]) { ids[e.id] = 1; next.push(e); } });
+      draft = next; saveDraft(); renderAll();
+      toast(okMsg + ' 모두에게 보이려면 trades.json을 GitHub에 올려 주세요.', 6000);
+      return;
+    }
+    if (!artifactNS) { toast('지금은 반 지도에 저장할 수 없어요.'); return; }
+    (ops.add || []).forEach(function (e) { pending.add.push(e); });
+    (ops.del || []).forEach(function (id) {
+      if (pending.add.some(function (x) { return x.id === id; })) pending.add = pending.add.filter(function (x) { return x.id !== id; });
+      else pending.del.push(id);
+    });
+    savePending();
+    ssSet('tradeMap.ui', JSON.stringify({ tab: state.tab, selected: state.selected, toast: okMsg }));
+    state.busy = true; renderAll();
+    var entries = classEntries().map(function (e) { return { id: e.id, f: e.f, t: e.t, items: e.items, amt: e.amt, yr: e.yr, note: e.note, by: e.by, at: e.at }; });
+    artifactNS.publish(buildDocument(entries)).then(function () {
+      toast('저장했어요. 새 지도를 불러오는 중…', 8000);
+    }, function (err) {
+      state.busy = false; ssSet('tradeMap.ui', null);
+      var c = err && err.code;
+      if (c === 'conflict') { ssSet('tradeMap.ui', JSON.stringify({ tab: state.tab, selected: state.selected })); toast('다른 사람이 먼저 저장했어요. 새 지도를 불러온 뒤 다시 저장할 수 있어요.', 6000); }
+      else if (c === 'not_writer' || c === 'not_granted' || c === 'consent_required' || c === 'not_declared' || c === 'capability_disabled' || c === 'capability_removed') {
+        mine = mine.concat(pending.add); saveMine(); pending = { add: [], del: [] }; savePending();
+        state.mode = 'student'; toast('이 화면에서는 반 지도를 바꿀 수 없어요. 새 기록은 이 기기에 저장했어요.', 6000);
+      }
+      else if (c === 'rate_limited') toast('저장이 너무 잦아요. 잠시 뒤에 다시 저장해 주세요.', 6000);
+      else if (c === 'too_large') toast('기록이 너무 많아 저장하지 못했어요. 오래된 기록을 지운 뒤 다시 저장해 주세요.', 6000);
+      else toast('저장하지 못했어요. 잠시 뒤에 다시 저장해 주세요.', 6000);
+      renderAll();
+    });
+  }
+
+  /* ---------- shell ---------- */
+  function switchTab(t) { state.tab = t; if (t !== 'form') state.activeSlot = state.a ? (state.b ? null : 'b') : 'a'; renderAll(); }
+  document.querySelectorAll('.tabs button').forEach(function (b) { b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); }); });
+  $('listFilter').addEventListener('input', renderList);
+  $('emptyForm').addEventListener('click', function () { switchTab('form'); $('fa').focus(); });
+  $('emptyDemo').addEventListener('click', function () { state.demo = true; state.selected = 'KR'; state.tab = 'explore'; renderAll(); });
+
+  function renderBanner() {
+    var b = $('banner'); b.textContent = ''; b.className = 'banner';
+    if (backend === 'sheet' && sync.error && !sync.loaded) {
+      b.classList.add('warn');
+      b.append(h('span', { class: 'grow' }, '반 지도를 불러오지 못했어요. 인터넷 연결을 확인하거나, 선생님은 config.json의 구글 시트 주소와 웹 앱 배포 설정(액세스: 모든 사용자)을 확인해 주세요.'),
+        h('button', { type: 'button', class: 'btn primary small', onclick: function () { refreshSheet(true); } }, '다시 불러오기'));
+      b.hidden = false; return;
+    }
+    if (backend === 'sheet' && mine.length && !sync.sending && sync.sendError) {
+      b.classList.add('warn');
+      b.append(h('span', { class: 'grow' }, '아직 반 지도에 저장하지 못한 기록이 ' + mine.length + '개 있어요. 이 기기에 남아 있으니 다시 보내면 돼요.'),
+        h('button', { type: 'button', class: 'btn primary small', onclick: function () { flushOutbox(true); } }, '다시 보내기'));
+      b.hidden = false; return;
+    }
+    if (state.mode === 'teacher' && backend === 'file' && draft) {
+      b.classList.add('warn');
+      var undo = h('button', { type: 'button', class: 'btn small' }, '바꾼 내용 되돌리기'), armed = false;
+      undo.addEventListener('click', function () {
+        if (!armed) { armed = true; undo.textContent = '정말 되돌릴까요?'; undo.classList.add('danger', 'armed'); return; }
+        draft = null; saveDraft(); renderAll(); toast('GitHub에 올라가 있는 기록으로 되돌렸어요.');
+      });
+      b.append(h('span', { class: 'grow' }, '아직 GitHub에 올리지 않은 변경이 있어요. trades.json을 내려받아 저장소에 덮어 올리면 1~2분 뒤 모두에게 보여요.'),
+        h('button', { type: 'button', class: 'btn primary small', onclick: downloadData }, 'trades.json 내려받기'), undo);
+      b.hidden = false; return;
+    }
+    if (state.mode === 'teacher' && hasPending() && !state.busy) {
+      b.classList.add('warn');
+      b.append(h('span', { class: 'grow' }, '아직 반 지도에 저장하지 못한 변경이 ' + (pending.add.length + pending.del.length) + '개 있어요.'),
+        h('button', { type: 'button', class: 'btn primary small', onclick: function () { commit({}, '반 지도에 저장했어요!'); } }, '다시 저장'),
+        h('button', { type: 'button', class: 'btn small', onclick: function () { pending = { add: [], del: [] }; savePending(); renderAll(); } }, '버리기'));
+      b.hidden = false; return;
+    }
+    if (state.demo) {
+      b.append(h('span', { class: 'grow' }, '지금 보이는 화살표는 예시예요. 실제 반 기록이 아니고, 저장되지 않아요.'),
+        h('button', { type: 'button', class: 'btn small', onclick: function () { state.demo = false; state.selected = null; renderAll(); } }, '예시 끄기'));
+      b.hidden = false; return;
+    }
+    b.hidden = true;
+  }
+  function renderAll() {
+    var teacher = state.mode === 'teacher';
+    $('modeChip').className = 'chip ' + (teacher ? 'teacher' : 'student');
+    $('modeText').textContent = state.mode === 'loading' ? '불러오는 중' : backend === 'sheet' ? (teacher ? '선생님 모드 · 모든 기록을 지울 수 있어요' : '함께 쓰는 반 지도 · 입력하면 바로 저장돼요') : teacher ? (backend === 'file' ? '선생님 모드 · trades.json으로 내려받아 GitHub에 올려요' : '선생님 모드 · 기록이 바로 반 지도에 저장돼요') : '학생 모드 · 내 기록은 이 기기에 저장돼요';
+    $('modeToggle').hidden = state.mode === 'loading' || backend === 'artifact';
+    $('modeToggle').textContent = teacher ? '학생 화면으로 돌아가기' : '선생님용 화면';
+    $('ghBlock').hidden = backend !== 'file';
+    $('tabbtn-share').hidden = backend === 'sheet';
+    if (backend === 'sheet' && state.tab === 'share') state.tab = 'explore';
+    var cls = classEntries(), links = buildLinks(allEntries()), cs = {};
+    links.forEach(function (l) { cs[l.f] = 1; cs[l.t] = 1; });
+    $('stats').textContent = state.demo ? '예시 화면' : '반 기록 ' + cls.length + '개 · 나라 ' + Object.keys(cs).length + '곳' + (mine.length ? (backend === 'sheet' ? ' · 저장 대기 ' : ' · 내 기록 ') + mine.length + '개' : '') + (backend === 'sheet' && sync.error && sync.loaded ? ' · 연결이 잠시 끊겼어요' : '');
+    $('shareTabLabel').textContent = teacher ? '코드 받기' : '보내기';
+    var badge = $('tabbtn-share').querySelector('.badge'); if (badge) badge.remove();
+    if (!teacher && mine.length) $('tabbtn-share').append(h('span', { class: 'badge' }, mine.length));
+    $('legendMine').hidden = teacher || !mine.length;
+    ['explore', 'form', 'list', 'share'].forEach(function (t) { $('pane-' + t).hidden = state.tab !== t; $('tabbtn-' + t).setAttribute('aria-selected', state.tab === t ? 'true' : 'false'); });
+    $('mapEmpty').hidden = links.length > 0 || state.mode === 'loading';
+    $('submitBtn').disabled = state.busy;
+    $('submitBtn').textContent = state.busy ? '저장하는 중…' : (teacher || backend === 'sheet') ? '반 지도에 그리기' : '지도에 그리기';
+    $('saveHint').textContent = backend === 'sheet' ? '누르면 바로 반 지도에 저장되고, 친구들 화면에도 곧 나타나요. 내가 쓴 기록은 목록에서 지울 수 있어요.' : teacher ? (backend === 'file' ? '이 기기에 먼저 저장돼요. 코드 받기 탭에서 trades.json을 내려받아 GitHub에 올리면 모두에게 보여요.' : '선생님 모드라서 바로 반 지도에 저장되고, 모두에게 보여요.') : '내 기기에 저장돼요. 보내기 탭에서 코드를 복사해 선생님께 보내 주세요.';
+    updateFormLabels(); renderBanner();
+    if (state.tab === 'explore') renderExplore();
+    if (state.tab === 'list') renderList();
+    if (state.tab === 'share') renderShare();
+    renderOverlay();
+  }
+
+  /* ---------- Google Sheets backend ---------- */
+  var sheetUrl = null, sync = { loaded: false, error: null, sending: false, sendError: false, sig: '' };
+  var hiddenIds = {};
+  var myIds = jparse(lsGet('tradeMap.myIds'), {}); if (!myIds || typeof myIds !== 'object') myIds = {};
+  function saveMyIds() { lsSet('tradeMap.myIds', JSON.stringify(myIds)); }
+  var devKey = lsGet('tradeMap.devKey');
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(devKey || '')) { devKey = newId() + newId(); lsSet('tradeMap.devKey', devKey); }
+  var teacherPw = ssGet('tradeMap.tpw');
+  function sheetPost(body) {
+    return fetch(sheetUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+  var refreshing = false;
+  function refreshSheet(force) {
+    if (!sheetUrl || (refreshing && !force)) return Promise.resolve();
+    refreshing = true;
+    return fetch(sheetUrl + (sheetUrl.indexOf('?') < 0 ? '?' : '&') + 'action=list&t=' + Date.now())
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) throw new Error('bad');
+        var list = cleanList(j.entries), sig = canon(list), changed = sig !== sync.sig || sync.error || !sync.loaded;
+        sync.sig = sig; sync.loaded = true; sync.error = null;
+        setBase(list);
+        Object.keys(hiddenIds).forEach(function (id) { if (!baseIds[id]) delete hiddenIds[id]; });
+        if (absorbUploaded()) changed = true;
+        if (changed) renderAll();
+      }, function () { var was = sync.error; sync.error = 'load'; if (!was) renderAll(); })
+      .then(function () { refreshing = false; }, function () { refreshing = false; });
+  }
+  function flushOutbox(user) {
+    if (!sheetUrl || !mine.length || sync.sending) return;
+    sync.sending = true; sync.sendError = false; renderAll();
+    var batch = mine.slice(0, 20);
+    sheetPost({ action: 'add', key: devKey, entries: batch.map(function (e) { var p = plain(e); p.fn = nm(e.f); p.tn = nm(e.t); return p; }) })
+      .then(function (j) {
+        sync.sending = false;
+        if (j && j.ok) {
+          (j.saved || []).forEach(function (id) { myIds[id] = 1; }); saveMyIds();
+          if (user) toast('반 지도에 저장했어요! 친구들 화면에도 곧 나타나요.', 4500);
+          return refreshSheet(true).then(function () { if (mine.length && (j.saved || []).length) flushOutbox(false); });
+        }
+        sync.sendError = true; renderAll();
+        if (user) toast(j && j.error === 'full' ? '반 지도가 꽉 찼어요. 선생님께 알려 주세요.' : '저장하지 못했어요. 잠시 뒤 다시 보내 주세요.', 5000);
+      }, function () {
+        sync.sending = false; sync.sendError = true; renderAll();
+        if (user) toast('인터넷 연결이 불안정해서 저장하지 못했어요. 기록은 이 기기에 남아 있어요.', 5000);
+      });
+  }
+  function startSheet(url) {
+    sheetUrl = url; backend = 'sheet'; state.mode = teacherPw ? 'teacher' : 'student';
+    pending = { add: [], del: [] }; savePending();
+    setInterval(function () { if (document.visibilityState === 'visible') { refreshSheet(false); if (mine.length && !sync.sending) flushOutbox(false); } }, 12000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refreshSheet(false); });
+    return refreshSheet(true).then(function () { if (mine.length) flushOutbox(false); });
+  }
+  $('teacherLogin').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var pw = $('tpw').value, msg = $('tmsg'); msg.textContent = '';
+    if (!pw) { msg.textContent = '비밀번호를 적어 주세요.'; return; }
+    sheetPost({ action: 'checkTeacher', password: pw }).then(function (j) {
+      if (j && j.ok) { teacherPw = pw; ssSet('tradeMap.tpw', pw); state.mode = 'teacher'; $('teacherLogin').hidden = true; $('tpw').value = ''; renderAll(); toast('선생님 모드를 켰어요. 목록에서 모든 기록을 지울 수 있어요.', 5000); }
+      else msg.textContent = '비밀번호가 맞지 않아요.';
+    }, function () { msg.textContent = '확인하지 못했어요. 인터넷 연결을 확인해 주세요.'; });
+  });
+
+  setVB(); renderAll();
+  if (ui.toast) toast(ui.toast);
+  var hashTeacher = location.hash === '#teacher';
+  $('modeToggle').addEventListener('click', function () {
+    if (backend === 'sheet') {
+      if (state.mode === 'teacher') { teacherPw = null; ssSet('tradeMap.tpw', null); state.mode = 'student'; renderAll(); toast('선생님 모드를 껐어요.'); }
+      else { $('teacherLogin').hidden = !$('teacherLogin').hidden; if (!$('teacherLogin').hidden) $('tpw').focus(); }
+      return;
+    }
+    if (state.mode === 'teacher') { lsSet('tradeMap.teacher', '0'); state.mode = 'student'; backend = 'none'; draft = null; if (location.hash === '#teacher') history.replaceState(null, '', location.pathname + location.search); }
+    else { lsSet('tradeMap.teacher', '1'); state.mode = 'teacher'; backend = 'file'; loadDraft(); }
+    state.demo = false; renderAll(); window.scrollTo(0, 0);
+  });
+  $('dlData').addEventListener('click', downloadData);
+
+  (async function init() {
+    var mode = 'student';
+    try {
+      if (window.claude && window.claude.use) {
+        var res = await Promise.all([window.claude.use('artifact'), window.claude.use('user')]);
+        var art = res[0], user = res[1];
+        var canEdit = false;
+        if (user && user.canEdit) { try { canEdit = await user.canEdit(); } catch (e) { canEdit = false; } }
+        if (art && canEdit === true) { artifactNS = art; mode = 'teacher'; }
+      }
+    } catch (e) { mode = 'student'; }
+    var cfgUrl = '';
+    if (!artifactNS) {
+      try { var cr = await fetch('config.json?t=' + Date.now(), { cache: 'no-store' }); if (cr.ok) { var cfg = await cr.json(); if (cfg && typeof cfg.sheetUrl === 'string' && /^https:\/\/script\.google(usercontent)?\.com\/.+/.test(cfg.sheetUrl.trim())) cfgUrl = cfg.sheetUrl.trim(); } } catch (e) {}
+      var testUrl = new URLSearchParams(location.search).get('sheet');
+      if (testUrl && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(testUrl)) cfgUrl = testUrl;
+    }
+    if (artifactNS) backend = 'artifact';
+    else if (cfgUrl) {
+      await startSheet(cfgUrl);
+      if (location.hash === '#teacher' && !teacherPw) { $('teacherLogin').hidden = false; }
+      renderAll();
+      return;
+    }
+    else {
+      try {
+        var r = await fetch('trades.json?t=' + Date.now(), { cache: 'no-store' });
+        if (r.ok) { setBase(cleanList((await r.json() || {}).entries)); }
+        else if (!window.claude && /^https?:/.test(location.protocol)) toast('반 기록 파일(trades.json)을 찾지 못했어요.', 5000);
+      } catch (e) { if (!window.claude && /^https?:/.test(location.protocol)) toast('반 기록을 불러오지 못했어요. 새로고침해 보세요.', 5000); }
+      pending = reconcilePending(pending); savePending();
+      absorbUploaded();
+      if (hashTeacher) lsSet('tradeMap.teacher', '1');
+      if (lsGet('tradeMap.teacher') === '1') { mode = 'teacher'; backend = 'file'; loadDraft(); }
+    }
+    state.mode = mode;
+    if (mode === 'teacher' && !classEntries().length && !hasPending() && !ui.tab) { state.demo = true; state.selected = 'KR'; }
+    renderAll();
+    if (!ui.toast && uploadedNow && mode === 'student') toast('선생님이 내 기록 ' + uploadedNow + '개를 반 지도에 올렸어요!', 5000);
+  })();
+})();
+</script>
